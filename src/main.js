@@ -341,7 +341,11 @@ async function boot() {
     onSelect: (id) => { if (!MISSION_MODE) cameraman.select(camContext(), id); },
     onCab: () => {
       const into = cameraman.targetId !== 'cab';
-      cameraman.select(camContext(), into ? 'cab' : 'drone');
+      const target = into ? 'cab' : 'drone';
+      const context = camContext();
+      // The drone may jump the train to a safe viewpoint in a tunnel. A mission may never jump.
+      if (MISSION_MODE && !shots.list[target].fits(context)) return !into;
+      cameraman.select(context, target);
       return into;
     },
     onDirector: () => { if (!MISSION_MODE) cameraman.setDirector(camContext(), !cameraman.director); },
