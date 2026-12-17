@@ -1,3 +1,4 @@
+import { koreanStation } from "../ui/korean.js";
 // Procedural surfaces, baked once at load into two texture arrays so every built thing samples the same
 // two textures whatever it is made of (one pipeline, correct mipmaps, no branching in the shader).
 //   albedo array: R = per-block tone, G = joint/mortar mask, B = fine grain, A = cavity occlusion
@@ -430,9 +431,9 @@ export function createSignTexture() {
     c.strokeRect(13, 13, 998, 166);
     c.lineWidth = 3;
     c.strokeRect(30, 30, 964, 132);
-    const text = name.toUpperCase();
+    const text = koreanStation(name);
     // one measurement, then scale to fit: repeated font changes are surprisingly dear
-    const font = (size) => `700 ${size}px "Gill Sans MT", "Gill Sans", "Trebuchet MS", Georgia, sans-serif`;
+    const font = (size) => `700 ${size}px "Golden Korean", "Gill Sans MT", Georgia, sans-serif`;
     c.font = font(100);
     c.font = font(Math.max(40, Math.min(104, Math.floor((100 * 900) / c.measureText(text).width))));
     c.fillStyle = '#1d2f25';
