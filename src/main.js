@@ -75,10 +75,12 @@ async function boot() {
   const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.5, 14000);
   camera.layers.enable(LAYER.NO_REFLECT);
 
+  // Keep WebGPU targets at their initial size. Reallocating the MSAA targets during an active
+  // resize can produce a black picture on some browser/GPU combinations; CSS scales the frame.
+  renderer.setPixelRatio(pixelRatioFor(innerWidth, innerHeight));
+  renderer.setSize(innerWidth, innerHeight, false);
   function resize() {
-    renderer.setPixelRatio(pixelRatioFor(innerWidth, innerHeight));
-    renderer.setSize(innerWidth, innerHeight);
-    camera.aspect = innerWidth / innerHeight;
+    camera.aspect = innerWidth / Math.max(1, innerHeight);
     camera.updateProjectionMatrix();
   }
   resize();
