@@ -26,9 +26,12 @@ import { createHud } from './ui/hud.js';
 import { createLoader } from './ui/loader.js';
 import { createFilm } from './capture/film.js';
 import { clamp } from './core/math.js';
+import { createFuelPanel, showMissionLink } from './ui/fuel-panel.js';
+import { freshRun, makeRoute, moveTrain } from './world/fuel-mission.js';
 
 const params = new URLSearchParams(location.search);
-const HUD = params.get('hud') !== '0';
+const MISSION_MODE = params.get('mode') === 'fuel';
+const HUD = !MISSION_MODE && params.get('hud') !== '0';
 const MAX_SPEED = 36;
 const CRUISE = 18;
 // Low on the shadow side, just behind the engine, looking up the line into the low sun: the engine holds
@@ -53,13 +56,14 @@ function showFailure(error) {
   console.error(error);
   const box = document.createElement('div');
   box.id = 'failure';
-  box.innerHTML = '<h1>This ride needs WebGPU</h1><p></p>';
-  box.querySelector('p').textContent = `${error.message} Use a current Chrome or Edge with hardware acceleration switched on.`;
+  box.innerHTML = '<h1>열차를 시작할 수 없어요</h1><p></p>';
+  box.querySelector('p').textContent = '이 체험은 WebGPU가 필요합니다. 최신 Chrome 또는 Edge에서 하드웨어 가속을 켠 뒤 다시 시도해 주세요.';
   document.body.appendChild(box);
 }
 
 async function boot() {
   const started = performance.now();
+  await document.fonts.load('700 24px "Golden Korean"', '석탄 보급 더 골든 라인').catch(() => {});
   await loader.stage('boiler');
   const renderer = await createRenderer({ trackTimestamp: params.has('perf') });
   const info = renderer.backend.device.adapterInfo;
@@ -93,6 +97,8 @@ async function boot() {
 
   const world = createWorld(SEED);
   const { track } = world;
+  const missionRoute = MISSION_MODE ? makeRoute(world, START_Z) : null;
+  let fuelPanel = null, fuelRun = null;
   const consist = createConsist(track);
   const origin = createOrigin();
   const streamer = createStreamer(world);
@@ -125,7 +131,7 @@ async function boot() {
   const cameraman = createCameraman({ camera, shots, streamer, world });
 
   const state = {
-    sFront: track.sOfZ(START_Z), speed: CRUISE, time: 0, timeScale: 1, manualDrive: false,
+    sFront: missionRoute?.start ?? track.sOfZ(START_Z), speed: MISSION_MODE ? 0 : CRUISE, time: 0, timeScale: 1, manualDrive: false,
     exposureAdapt: 1, snapExposure: true, jumped: false, valleyBase: null, throttle: 0,
   };
 
@@ -155,11 +161,15 @@ async function boot() {
 
   function step(dt) {
     state.time += dt;
-    const throttle = controls?.throttle ?? 0;
-    if (throttle) state.speed = clamp(state.speed + throttle * 7.5 * dt, 0, MAX_SPEED);
+    const throttle = fuelPanel?.throttle || controls?.throttle || 0;
+    if (!MISSION_MODE && throttle) state.speed = clamp(state.speed + throttle * 7.5 * dt, 0, MAX_SPEED);
 
     cameraman.update(camContext(), dt);
-    state.sFront += state.speed * dt;
+    if (!MISSION_MODE) state.sFront += state.speed * dt;
+    if (fuelRun && dt > 0) {
+      const next = moveTrain(fuelRun, missionRoute, { position: state.sFront, speed: state.speed, throttle, dt, maxSpeed: MAX_SPEED });
+      state.sFront = next.position; state.speed = next.speed;
+    }
     consist.update(state.sFront, state.time, state.speed);
     const trainZ = consist.vehicles[0].position.z;
     origin.update(trainZ);
@@ -277,7 +287,8 @@ async function boot() {
     streamer.setFocus(z);
     await waitForWorld(z);
     log(`world streamed in ${(performance.now() - started).toFixed(0)} ms`);
-    cameraman.start(camContext(), 'drone', OPENING);
+    if (MISSION_MODE) cameraman.start(camContext(), 'cab');
+    else cameraman.start(camContext(), 'drone', OPENING);
     state.jumped = true;
     step(0);
     state.envDirty = true;
@@ -304,6 +315,7 @@ async function boot() {
     step(state.manualDrive ? 0 : dt * state.timeScale);
     render();
     hud.update(now);
+    if (fuelRun) fuelPanel.update(fuelRun, state.sFront, state.speed);
     const cpu = performance.now() - t0;
     if (renderer.backend.trackTimestamp) renderer.resolveTimestampsAsync('render').then((ms) => { if (ms) gpuMs = ms; });
     const sample = { interval, cpu, gpu: gpuMs, shot: cameraman.shotId, travelling: cameraman.travelling, at: now };
@@ -326,13 +338,13 @@ async function boot() {
     element: canvas,
     hud: HUD,
     onGesture: () => audio.start?.(),
-    onSelect: (id) => cameraman.select(camContext(), id),
+    onSelect: (id) => { if (!MISSION_MODE) cameraman.select(camContext(), id); },
     onCab: () => {
       const into = cameraman.targetId !== 'cab';
       cameraman.select(camContext(), into ? 'cab' : 'drone');
       return into;
     },
-    onDirector: () => cameraman.setDirector(camContext(), !cameraman.director),
+    onDirector: () => { if (!MISSION_MODE) cameraman.setDirector(camContext(), !cameraman.director); },
     onMute: () => audio.toggleMute?.() ?? false,
     onLook: (dx, dy) => cameraman.addLook(dx, dy),
     isDirector: () => cameraman.director,
@@ -513,6 +525,29 @@ async function boot() {
   hud.show();
   readyResolve({ ms: Math.round(performance.now() - started) });
 
+  if (MISSION_MODE) {
+    const startFuel = () => {
+      controls.clearThrottle();
+      audio.start?.();
+      fuelRun = freshRun();
+      fuelPanel.start();
+    };
+    fuelPanel = createFuelPanel({ route: missionRoute, onStart: startFuel, async onRetry() {
+      fuelRun = null;
+      controls.clearThrottle();
+      fuelPanel.resetting();
+      try {
+        await window.__ride.compose({ shot: 'cab', from: missionRoute.start, speed: 0, time: startT, keepRunning: true });
+        startFuel();
+      } catch (error) {
+        console.error(error);
+        state.manualDrive = false;
+        fuelPanel.failedReset();
+      }
+    } });
+    return;
+  }
+  if (HUD && params.get('director') !== '1') showMissionLink();
   const startCamera = params.get('cam');
   if (startCamera && PRESETS[startCamera]) window.__ride.compose({ ...PRESETS[startCamera], keepRunning: true });
   if (params.get('director') === '1') window.__ride.setDirector(true);
