@@ -1,7 +1,7 @@
 // Keyboard, mouse, touch, and the short on-screen label. Director mode and ?hud=0 show nothing at all.
-const HINT = 'C driver\'s cab · D director · 1–5 cameras · drag to look · W / S speed · H photo mode · M sound · ? shows this again';
+const HINT = 'C 기관실 · D 감독 모드 · 1–5 카메라 · 드래그 시점 이동 · W / S 가속·감속 · H 사진 · M 소리 · ? 도움말';
 const SHOT_KEYS = { Digit1: 'drone', Digit2: 'trackside', Digit3: 'bridge', Digit4: 'interior', Digit5: 'tunnel' };
-const SHOT_NAMES = { drone: '1  Drone', trackside: '2  Trackside', bridge: '3  Viaduct', interior: '4  Window seat', tunnel: '5  Tunnel exit' };
+const SHOT_NAMES = { drone: '1  항공 추적', trackside: '2  선로 옆', bridge: '3  고가교', interior: '4  객실 창가', tunnel: '5  터널 출구' };
 const CLICK_SLOP = 6;   // pixels a press may wander and still count as a click or a tap
 
 export function createControls({ element, hud, onGesture, onSelect, onCab, onDirector, onMute, onLook, isDirector, isPhoto, onPhoto, onLeavePhoto }) {
@@ -39,17 +39,17 @@ export function createControls({ element, hud, onGesture, onSelect, onCab, onDir
   }
 
   addEventListener('keydown', (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('.fuel-card')) return;
     onGesture();
     if (e.code === 'KeyW' || e.code === 'KeyS') { held.add(e.code); return; }
     if (e.repeat) return;
     // C goes into the driver's cab, and from the cab back out to the drone. `onCab` says where it is headed.
-    if (e.code === 'KeyC') { onLeavePhoto?.(); const into = onCab(); syncDirector(); reveal(into ? 'Driver\'s cab' : SHOT_NAMES.drone); }
-    else if (e.code === 'KeyD') { onLeavePhoto?.(); onDirector(); syncDirector(); if (!isDirector()) reveal('Manual'); }
+    if (e.code === 'KeyC') { onLeavePhoto?.(); const into = onCab(); syncDirector(); reveal(into ? '기관실' : SHOT_NAMES.drone); }
+    else if (e.code === 'KeyD') { onLeavePhoto?.(); onDirector(); syncDirector(); if (!isDirector()) reveal('자유 시점'); }
     else if (e.code === 'KeyH') { if (!isDirector()) { root.classList.remove('show'); onPhoto?.(); } }
     else if (e.code === 'Escape') onLeavePhoto?.();
-    else if (e.key === '?') reveal('Controls', 6, true);
-    else if (e.code === 'KeyM') { const muted = onMute(); reveal(muted ? 'Sound off' : 'Sound on', 2); }
+    else if (e.key === '?') reveal('조작법', 6, true);
+    else if (e.code === 'KeyM') { const muted = onMute(); reveal(muted ? '소리 끔' : '소리 켬', 2); }
     else if (SHOT_KEYS[e.code]) { onSelect(SHOT_KEYS[e.code]); syncDirector(); reveal(SHOT_NAMES[SHOT_KEYS[e.code]]); }
   });
   addEventListener('keyup', (e) => held.delete(e.code));
@@ -80,10 +80,11 @@ export function createControls({ element, hud, onGesture, onSelect, onCab, onDir
   // The browser keeps the first Esc of a captured mouse to itself, so letting go must also leave photo mode.
   document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && isPhoto?.()) onLeavePhoto?.(); });
 
-  if (hud) setTimeout(() => reveal('Manual', 7, true), 1400);
+  if (hud) setTimeout(() => reveal('자유 시점', 7, true), 1400);
 
   return {
     /** -1..1 throttle from W/S. */
+    clearThrottle() { held.clear(); },
     get throttle() { return (held.has('KeyW') ? 1 : 0) - (held.has('KeyS') ? 1 : 0); },
     reveal,
     syncDirector,

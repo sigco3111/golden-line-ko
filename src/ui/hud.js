@@ -3,6 +3,8 @@
 // Director mode hides it through body.director, and ?hud=0 never builds it, so recordings stay clean.
 
 /** Clock time in minutes against time of day, following the sun: 11° at 18:23 down to -7.5° at 20:26. */
+import { koreanStation } from "./korean.js";
+
 const CLOCK = [[0, 1103], [0.46, 1164], [0.6, 1184], [0.78, 1204], [1, 1226]];
 const NIGHT_PACE = 0.26;   // clock minutes per second once the sky has settled into night, the pace of golden hour
 const PLATFORM_HALF = 46;  // metres from a station's middle to either end of its platform
@@ -18,8 +20,8 @@ export function clockAt(t, night = 0) {
 }
 
 export function phaseAt(t, night = 0) {
-  if (night > 90) return 'Night';
-  return t < 0.36 ? 'Golden hour' : t < 0.56 ? 'Sunset' : t < 0.86 ? 'Dusk' : 'Blue hour';
+  if (night > 90) return '밤';
+  return t < 0.36 ? '황금빛 저녁' : t < 0.56 ? '일몰' : t < 0.86 ? '땅거미' : '푸른 밤';
 }
 
 /**
@@ -27,13 +29,13 @@ export function phaseAt(t, night = 0) {
  * The high cloud stays up all evening, and stars are only named once the sun is down and they can be seen.
  */
 export function weatherAt(stars, valley) {
-  if (stars >= 0.45) return 'High thin cloud, stars out';
-  if (stars >= 0.12) return 'High thin cloud, first stars';
-  return valley > 0.35 ? 'Clear, haze in the valley' : 'Clear, high thin cloud';
+  if (stars >= 0.45) return '옅은 구름 사이로 별이 보여요';
+  if (stars >= 0.12) return '옅은 구름과 첫 별';
+  return valley > 0.35 ? '맑음, 계곡에 옅은 안개' : '맑음, 높은 곳에 옅은 구름';
 }
 
 export function distanceText(metres) {
-  if (metres <= PLATFORM_HALF + 4) return 'Passing now';   // from the engine reaching the platform until the board moves on
+  if (metres <= PLATFORM_HALF + 4) return '역 통과 중';   // from the engine reaching the platform until the board moves on
   if (metres < 995) return `${Math.round(metres / 10) * 10} m`;
   return `${(metres / 1000).toFixed(1)} km`;
 }
@@ -75,23 +77,23 @@ const ICONS = {
 const icon = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
 
 const MARKUP = `
-  <section class="gl-sky" aria-label="Time and weather">
+  <section class="gl-sky" aria-label="시각과 날씨">
     <div class="gl-time"></div>
     <div class="gl-rule-v"></div>
     <div><div class="gl-caps gl-phase"></div><div class="gl-weather"></div></div>
   </section>
-  <section class="gl-station" aria-label="Next station">
-    <div class="gl-caps">Next station</div>
+  <section class="gl-station" aria-label="다음 역">
+    <div class="gl-caps">다음 역</div>
     <div class="gl-name"></div>
     <div class="gl-approach"><i></i><b></b></div>
     <div class="gl-distance"></div>
   </section>
-  <section class="gl-speed" aria-label="Train speed">
+  <section class="gl-speed" aria-label="열차 속도">
     <div class="gl-reading"><span class="gl-kmh"></span><span class="gl-caps">km/h</span></div>
     <div class="gl-gauge"><i></i></div>
   </section>
   <nav class="gl-buttons">
-    <button type="button" class="gl-photo" aria-label="Photo mode" data-tip="Photo mode · H">${icon('photo')}</button>
+    <button type="button" class="gl-photo" aria-label="사진 모드" data-tip="사진 모드 · H">${icon('photo')}</button>
     <button type="button" class="gl-sound"></button>
   </nav>`;
 
@@ -110,7 +112,7 @@ export function createHud({ enabled, world, read, inCab, topSpeed, trainLength, 
     const inside = inCab();
     if (inside === cabShown) return;
     cabShown = inside;
-    cabWords.textContent = inside ? 'back outside' : 'driver\'s cab';
+    cabWords.textContent = inside ? '바깥 시점' : '기관실';
   }
   syncCabKey();
 
@@ -121,7 +123,7 @@ export function createHud({ enabled, world, read, inCab, topSpeed, trainLength, 
   const toast = document.createElement('div');
   toast.id = 'gl-toast';
   toast.textContent = matchMedia('(pointer: coarse)').matches
-    ? 'Photo mode  ·  tap to bring the controls back' : 'Photo mode  ·  click, H or Esc brings the controls back';
+    ? '사진 모드  ·  터치하면 조작 화면이 돌아옵니다' : '사진 모드  ·  클릭하거나 H 또는 Esc를 눌러 돌아갑니다';
   document.body.appendChild(toast);
 
   const $ = (selector) => root.querySelector(selector);
@@ -147,7 +149,7 @@ export function createHud({ enabled, world, read, inCab, topSpeed, trainLength, 
   function syncSound() {
     const state = sound.state();   // 'on' | 'off' | 'waiting' (no click yet) | 'none'
     put('soundState', state, () => {
-      const tip = { on: 'Sound on · M', off: 'Sound off · M', waiting: 'Turn sound on · M', none: 'Sound is not available' }[state];
+      const tip = { on: '소리 켬 · M', off: '소리 끔 · M', waiting: '소리 켜기 · M', none: '소리를 사용할 수 없어요' }[state];
       el.sound.innerHTML = icon(state === 'on' ? 'on' : 'off');
       el.sound.dataset.tip = tip;
       el.sound.setAttribute('aria-label', tip.split(' · ')[0]);
@@ -177,7 +179,7 @@ export function createHud({ enabled, world, read, inCab, topSpeed, trainLength, 
     text('phase', phaseAt(ride.t, night));
     text('weather', weatherAt(ride.stars, ride.valley));
     const station = nextStation(ride.sFront);
-    text('name', station.name);
+    text('name', koreanStation(station.name));
     text('distance', distanceText(station.distance));
     put('progress', station.progress.toFixed(3), (v) => el.approach.style.setProperty('--at', v));
     const kmh = Math.round(ride.speed * 3.6);
