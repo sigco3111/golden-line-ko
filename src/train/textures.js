@@ -644,18 +644,18 @@ function artAtlas() {
     g.fillStyle = '#efe5cc'; g.fillRect(x, y, w, h);
     g.strokeStyle = '#8c6a24'; g.lineWidth = 3; g.strokeRect(x + 8, y + 8, w - 16, h - 16);
     g.fillStyle = '#4a0b10'; g.textAlign = 'center';
-    g.font = 'italic bold 30px Georgia, serif'; g.fillText('Dinner', x + w / 2, y + 52);
-    g.font = '13px Georgia, serif';
-    ['THE GOLDEN LINE', '', 'Consomme Julienne', 'River Trout, Meuniere', 'Saddle of Lamb', 'New Potatoes, Peas', 'Apple Charlotte', 'Cheese and Coffee'].forEach((t, i) => g.fillText(t, x + w / 2, y + 84 + i * 21));
+    g.font = 'bold 30px "Golden Korean", Georgia, serif'; g.fillText('저녁 만찬', x + w / 2, y + 52);
+    g.font = '13px "Golden Korean", Georgia, serif';
+    ['더 골든 라인', '', '채소 콩소메', '버터 소스 송어', '양고기 등심 구이', '햇감자와 완두콩', '사과 샤를로트', '치즈와 커피'].forEach((t, i) => g.fillText(t, x + w / 2, y + 84 + i * 21));
   }
   {
     const [x, y, w, h] = ART_PX.notice;
     g.fillStyle = '#e9dfc4'; g.fillRect(x, y, w, h);
-    g.fillStyle = '#8c1410'; g.font = 'bold 30px Georgia, serif'; g.textAlign = 'center';
-    g.fillText('ALARM SIGNAL', x + w / 2, y + 36);
-    g.fillStyle = '#241a10'; g.font = '16px Georgia, serif';
-    g.fillText('To stop the train pull down the chain', x + w / 2, y + 62);
-    g.fillText('Penalty for improper use  FIVE POUNDS', x + w / 2, y + 84);
+    g.fillStyle = '#8c1410'; g.font = 'bold 30px "Golden Korean", Georgia, serif'; g.textAlign = 'center';
+    g.fillText('비상 정지', x + w / 2, y + 36);
+    g.fillStyle = '#241a10'; g.font = '16px "Golden Korean", Georgia, serif';
+    g.fillText('열차를 세우려면 사슬을 당기세요', x + w / 2, y + 62);
+    g.fillText('부당 사용 시 벌금 5파운드', x + w / 2, y + 84);
   }
   { // etched glass for the end doors
     const [x, y, w, h] = ART_PX.etched;
